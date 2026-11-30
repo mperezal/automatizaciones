@@ -4,8 +4,9 @@
 #   En el NAS:  python3 /volume1/docker/opencode2/proyectos-generales/automatizaciones/update.py
 #   En contenedor: python3 /workspace/proyectos-generales/automatizaciones/update.py
 #   Cron NAS cada hora: 0 * * * * emlami python3 /volume1/docker/opencode2/proyectos-generales/automatizaciones/update.py >> /tmp/automatizaciones-update.log 2>&1
-# Fecha: 2026-11-20 · Proyecto: proyectos-generales/automatizaciones
-import json, os, re, sys, glob, time, urllib.request, urllib.parse
+# Fecha: 2026-11-27 · Proyecto: proyectos-generales/automatizaciones
+# Estados calculados por cadencia y por el resultado real de n8n (nada de "ok" a mano).
+import json, os, re, sys, glob, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -73,6 +74,33 @@ def n8n_last():
             continue
     return out
 
+N8N_OK = {"success", "running", "waiting", "new"}
+
+def edad_horas(iso):
+    """Horas transcurridas desde un ISO-8601 (acepta la 'Z' que da n8n)."""
+    if not iso:
+        return None
+    try:
+        d = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if d.tzinfo is None:
+        d = d.astimezone()
+    return (datetime.now(timezone.utc) - d.astimezone(timezone.utc)).total_seconds() / 3600
+
+def estado_cadencia(last, max_horas):
+    """OK si la última ejecución entra en la cadencia (+1 ciclo de margen)."""
+    h = edad_horas(last)
+    return "ok" if h is not None and h <= max_horas else "fallo"
+
+def estado_n8n(last, status, max_horas):
+    """None si no hay dato fresco de la API (p. ej. corriendo en el contenedor)."""
+    if not status:
+        return None
+    if status not in N8N_OK:
+        return "fallo"
+    return estado_cadencia(last, max_horas)
+
 def mtime_iso(p):
     try:
         ts = Path(p).stat().st_mtime
@@ -94,18 +122,18 @@ def main():
     def n8n_item(wid):
         e = n8n.get(wid)
         if not e:
-            return None, None
+            return None, None, None
         # n8n da UTC con Z; lo dejamos tal cual (el HTML lo muestra en local)
-        return e["lastRun"], f"id {e['execId']} {e['status']}"
+        st = (e.get("status") or "desconocido").lower()
+        return e["lastRun"], f"ejecución {e['execId']} · {st}", st
 
     # --- cron / logs (rutas en BASE) ---
     ofertas_log = BASE / "ofertas-ia-langgraph" / "logs" / "cron.log"
     modelos_log = BASE / "modelos-opencode-langgraph" / "logs" / "langgraph.log"
     diario_dir = BASE / "Inglés" / "Errores" / "diario"
+    errores_log = Path("/home/emlami/errores-diarios.log")
     vikunja_log = Path("/home/emlami/vikunja-digest.log")
-    pwd_log = Path("/home/emlami/opencode-password-sync.log")  # cron retirado 2026-11-20
     pwd_txt = BASE / "opencode-password.txt"
-    gdrive_log = Path("/tmp/gdrive-refresh.log")
     plex_log = Path("/volume1/docker/plex-ingest/ingest.log")
     kanban_json = BASE / "proyectos-generales" / "kanban" / "kanban.json"
 
@@ -128,7 +156,9 @@ def main():
     if mm:
         modelos_last = mm[-1] + "T07:00:00+01:00"
 
-    # errores inglés: último YYYY-MM-DD.md del diario (ignora LEEME.md)
+    # errores inglés: el .md solo se crea si hubo correcciones, así que la
+    # última ejecución real se lee del log (escribe una línea cada día, haya
+    # o no correcciones). El nombre del .md va aparte, como detalle.
     ingles_last, ingles_det = None, ""
     try:
         files = sorted(f for f in glob.glob(str(diario_dir / "*.md")) if re.search(r"/\d{4}-\d{2}-\d{2}\.md$", f))
@@ -138,6 +168,18 @@ def main():
             ingles_det = os.path.basename(last)
     except Exception:
         pass
+    t_err = tail(errores_log, 20)
+    ingles_last = mtime_iso(errores_log) or ingles_last
+    ult_err = t_err.strip().splitlines()[-1].strip() if t_err.strip() else ""
+    if not ult_err:
+        err_resumen = ""
+    elif ult_err.startswith("OK:"):
+        err_resumen = "con correcciones"
+    elif "Sin correcciones" in ult_err:
+        m_err = re.search(r"Sin correcciones el (\d{4}-\d{2}-\d{2})", ult_err)
+        err_resumen = f"sin correcciones ({m_err.group(1)})" if m_err else "sin correcciones"
+    else:
+        err_resumen = ult_err[:80]
 
     # conserva valores previos cuando el dato no existe en este entorno
     # (ej: /home/emlami/*.log no existe en el contenedor, sí en el NAS)
@@ -164,9 +206,9 @@ def main():
     if not vik_last:
         vik_last = mtime_iso(vikunja_log)
 
-    # docker / salud desde n8n
-    docker_last, docker_det = n8n_item("0E35wJjMa740Cd2A")
-    salud_last, salud_det = n8n_item("QnPcqWrGlfjM4NCd")
+    # docker / salud desde n8n (estado real de la última ejecución)
+    docker_last, docker_det, docker_status = n8n_item("0E35wJjMa740Cd2A")
+    salud_last, salud_det, salud_status = n8n_item("QnPcqWrGlfjM4NCd")
 
     # plex-ingest: estado real desde su log. El cron manda stdout a /dev/null,
     # pero el propio script escribe /volume1/docker/plex-ingest/ingest.log.
@@ -204,18 +246,11 @@ def main():
     ingles_last = keep("errores-diarios-ingles", ingles_last)
     ofertas_last = keep("ofertas-ia", ofertas_last)
     modelos_last = keep("modelos-opencode", modelos_last)
-    # ofertas-ia: cadencia 4 d → estancada si >8 d sin ejecución real.
-    # (Antes: "fallo" hardcoded si aparecía 2026-11-15; mentía tras cada run.)
-    try:
-        _of_dt = datetime.fromisoformat(ofertas_last) if ofertas_last else None
-        _of_edad = ((datetime.now().astimezone() - _of_dt).total_seconds() / 86400
-                    if _of_dt else None)
-    except ValueError:
-        _of_edad = None
-    ofertas_estado = "ok" if _of_edad is not None and _of_edad <= 5 else "fallo"
+    docker_last = keep("docker-auto-update", docker_last)
+    salud_last = keep("monitor-nas-salud", salud_last)
 
     # newsletter-radar-tech: el sello solo se toca si el envío sale bien,
-    # así que su mtime = último envío correcto. Estancada si >7 d (cadencia 6 d).
+    # así que su mtime = último envío correcto.
     news_dir = BASE / "proyectos-generales" / "newsletter-radar-tech"
     news_stamp = news_dir / "logs" / ".ultima-ejecucion"
     try:
@@ -224,28 +259,35 @@ def main():
     except Exception:
         news_ult = "—"
     news_last = keep("newsletter-radar-tech", mtime_iso(news_stamp))
-    try:
-        _nw_dt = datetime.fromisoformat(news_last) if news_last else None
-        _nw_edad = ((datetime.now().astimezone() - _nw_dt).total_seconds() / 86400
-                    if _nw_dt else None)
-    except ValueError:
-        _nw_edad = None
-    news_estado = "ok" if _nw_edad is not None and _nw_edad <= 7 else "fallo"
+
+    # --- estados reales, calculados por cadencia (con un ciclo de margen) ---
+    def prev_estado(id_):
+        return (prev.get(id_) or {}).get("estado") or "fallo"
+
+    docker_estado = estado_n8n(docker_last, docker_status, 15) or prev_estado("docker-auto-update")   # cada 7 h
+    salud_estado = estado_n8n(salud_last, salud_status, 13) or prev_estado("monitor-nas-salud")        # cada 6 h
+    ingles_estado = estado_cadencia(ingles_last, 48)          # 23:55 diario
+    modelos_estado = estado_cadencia(modelos_last, 21 * 24)   # real cada 14 d
+    ofertas_estado = estado_cadencia(ofertas_last, 5 * 24)    # real cada 4 d
+    news_estado = estado_cadencia(news_last, 7 * 24)          # real cada 6 d
+    vik_estado = estado_cadencia(vik_last, 4 * 24)            # días alternos, 08:00
+    kanban_estado = "ok" if kanban_last else "fallo"
 
     items = [
-        {"id":"docker-auto-update","nombre":"Docker Auto-Update","tipo":"n8n","donde":"NAS Docker (n8n-n8n-1)","schedule":"cada 7 h","estado":"ok" if docker_last else "fallo","lastRun":keep("docker-auto-update", docker_last),"detalle":docker_det or "sin ejecuciones vía API"},
-        {"id":"monitor-nas-salud","nombre":"Monitor NAS Salud","tipo":"n8n","donde":"NAS Docker (n8n-n8n-1)","schedule":"cada 6 h","estado":"ok" if salud_last else "fallo","lastRun":keep("monitor-nas-salud", salud_last),"detalle":(salud_det or "sin ejecuciones vía API") + " · doc nas/docs/n8n-monitor-nas-salud.md"},
-        {"id":"errores-diarios-ingles","nombre":"Errores diarios de inglés","tipo":"cron","donde":"NAS cron → contenedor smanx_opencode-1","schedule":"23:55 diario","estado":"ok","lastRun":ingles_last,"detalle":f"{ingles_det} · log /home/emlami/errores-diarios.log"},
-        {"id":"modelos-opencode","nombre":"Modelos IA OpenCode","tipo":"cron","donde":"NAS cron + LangGraph","schedule":"07:00, cada 14 días","estado":"ok","lastRun":modelos_last,"detalle":"chequeo diario, real cada 14 d · log modelos-opencode-langgraph/logs/langgraph.log"},
+        {"id":"docker-auto-update","nombre":"Docker Auto-Update","tipo":"n8n","donde":"NAS Docker (n8n-n8n-1)","schedule":"cada 7 h","estado":docker_estado,"lastRun":docker_last,"detalle":docker_det or "sin ejecuciones vía API"},
+        {"id":"monitor-nas-salud","nombre":"Monitor NAS Salud","tipo":"n8n","donde":"NAS Docker (n8n-n8n-1)","schedule":"cada 6 h","estado":salud_estado,"lastRun":salud_last,"detalle":(salud_det or "sin ejecuciones vía API") + " · doc nas/docs/n8n-monitor-nas-salud.md"},
+        {"id":"errores-diarios-ingles","nombre":"Errores diarios de inglés","tipo":"cron","donde":"NAS cron → contenedor smanx_opencode-1","schedule":"23:55 diario","estado":ingles_estado,"lastRun":ingles_last,"detalle":f"último .md {ingles_det or '—'}" + (f" · {err_resumen}" if err_resumen else "") + " · log /home/emlami/errores-diarios.log"},
+        {"id":"modelos-opencode","nombre":"Modelos IA OpenCode","tipo":"cron","donde":"NAS cron + LangGraph","schedule":"07:00, cada 14 días","estado":modelos_estado,"lastRun":modelos_last,"detalle":"chequeo diario, real cada 14 d · log modelos-opencode-langgraph/logs/langgraph.log"},
         {"id":"ofertas-ia","nombre":"Ofertas IA","tipo":"cron","donde":"NAS cron + LangGraph","schedule":"07:00 chequeo diario → cada 4 d","estado":ofertas_estado,"lastRun":ofertas_last,"detalle":"cron 0 7 * * * + cada-4-dias.sh · log ofertas-ia-langgraph/logs/cron.log"},
         {"id":"newsletter-radar-tech","nombre":"Newsletter Radar Tech","tipo":"cron","donde":"NAS cron","schedule":"07:05 chequeo diario → cada 6 d","estado":news_estado,"lastRun":news_last,"detalle":f"envía el numero-*.html más reciente (ahora {news_ult}) · cron /etc/cron.d/newsletter-radar + cada-6-dias.sh · log newsletter-radar-tech/logs/cron.log"},
         {"id":"plex-ingest","nombre":"Ingesta Plex","tipo":"cron","donde":"NAS cron","schedule":"cada 10 min","estado":plex_estado,"lastRun":keep("plex-ingest", plex_last),"detalle":plex_det},
-        {"id":"gdrive-refresh","nombre":"Refresh token Google Drive","tipo":"cron","donde":"NAS cron","schedule":"cada 45 min","estado":"roto","lastRun":None,"detalle":"ruta /volume1/docker/opencode/... no existe · decisión 2026-11-15: no tocar · " + (tail(gdrive_log,1).strip()[:120] if tail(gdrive_log,1) else "")},
         {"id":"anki-push","nombre":"Push de mazos Anki","tipo":"manual","donde":"NAS manual","schedule":"manual","estado":"manual","lastRun":None,"detalle":"script nas/scripts/anki-push.sh · sin cron"},
         {"id":"backup-opencode","nombre":"Backup de opencode","tipo":"manual","donde":"NAS manual","schedule":"manual","estado":"manual","lastRun":None,"detalle":"script nas/scripts/backup-opencode.sh · pendiente decidir horario"},
-        {"id":"kanban-sync","nombre":"Kanban auto-sync","tipo":"sync","donde":"contenedor static-tools :8081","schedule":"al guardar","estado":"ok","lastRun":kanban_last,"detalle":"PUT kanban/kanban.json"},
-        {"id":"vikunja-digest","nombre":"Pendientes Vikunja","tipo":"cron","donde":"NAS cron → contenedor opencode","schedule":"08:00 días alternos","estado":"ok","lastRun":vik_last,"detalle":"log /home/emlami/vikunja-digest.log"},
+        {"id":"kanban-sync","nombre":"Kanban auto-sync","tipo":"sync","donde":"contenedor static-tools :8081","schedule":"al guardar","estado":kanban_estado,"lastRun":kanban_last,"detalle":"PUT kanban/kanban.json"},
+        {"id":"vikunja-digest","nombre":"Pendientes Vikunja","tipo":"cron","donde":"NAS cron → contenedor opencode","schedule":"08:00 días alternos","estado":vik_estado,"lastRun":vik_last,"detalle":"log /home/emlami/vikunja-digest.log"},
         {"id":"opencode-password-file","nombre":"Contraseña opencode en .txt","tipo":"manual","donde":"NAS → contenedor opencode","schedule":"al rotar (manual)","estado":"manual","lastRun":keep("opencode-password-file", mtime_iso(pwd_txt)),"detalle":"sin cron desde 2026-11-20 (era cada minuto) · fecha = última vez que cambió la clave · script nas/scripts/rotar-password-opencode.sh (--sync) · doc nas/docs/opencode-password-txt.md"},
+        {"id":"tts","nombre":"Texto a voz (TTS)","tipo":"docker","donde":"NAS Docker (kokoro-tts :8890 + tts-web :8891)","schedule":"a demanda","estado":"manual","lastRun":None,"detalle":"API OpenAI-compatible + web en español · verificado 2026-11-22 · doc nas/docs/tts.md"},
+        {"id":"correo-saliente","nombre":"Correo saliente genérico","tipo":"manual","donde":"contenedor / NAS · python3","schedule":"a demanda","estado":"manual","lastRun":None,"detalle":"script nas/scripts/enviar-correo.py · SMTP Gmail (GMAIL_USER + N8N_GMAIL_APP_PASSWORD) · doc nas/docs/enviar-correo.md"},
     ]
 
     data = {"generado": ahora, "items": items}
