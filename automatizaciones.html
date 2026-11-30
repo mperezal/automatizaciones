@@ -3,156 +3,884 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Automatizaciones — Dashboard control</title>
+<meta name="description" content="Panel de control de las automatizaciones: estado, última ejecución y cadencia.">
+<title>Automatizaciones — Panel de control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&amp;family=Noto+Serif:wght@400;700&amp;display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#f4f5f7; --card:#fff; --ink:#172b4d; --muted:#5e6c84; --accent:#0052cc; --line:#dfe1e6; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
-  header { background:#0b1c33; color:#fff; padding:16px 20px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
-  header h1 { margin:0; font-size:20px; }
-  header p { margin:4px 0 0; font-size:13px; opacity:.8; }
-  .toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:12px 20px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:10; }
-  .toolbar input[type=search] { padding:8px 10px; border:1px solid var(--line); border-radius:6px; min-width:220px; }
-  .toolbar select { padding:8px; border:1px solid var(--line); border-radius:6px; }
-  button { cursor:pointer; border:1px solid var(--line); background:#fff; border-radius:6px; padding:8px 12px; font-size:13px; }
-  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
-  #stats, #updated { padding:8px 20px; font-size:12px; color:var(--muted); }
-  #updated { padding-top:0; }
-  main { padding:12px 20px 40px; max-width:1200px; margin:0 auto; }
-  table { width:100%; border-collapse:collapse; background:var(--card); border-radius:10px; overflow:hidden; box-shadow:0 1px 2px rgba(9,30,66,.25); }
-  th, td { text-align:left; padding:10px 12px; font-size:13px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { background:#ebecf0; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
-  tr:last-child td { border-bottom:none; }
-  .badge { font-size:11px; border-radius:10px; padding:2px 8px; display:inline-block; white-space:nowrap; }
-  .b-ok { background:#e3fcef; color:#006644; }
-  .b-fallo { background:#ffebe6; color:#bf2600; }
-  .b-roto { background:#ffebe6; color:#bf2600; }
-  .b-apagado { background:#eae6ff; color:#403294; }
-  .b-manual { background:#f4f5f7; color:#5e6c84; border:1px solid var(--line); }
-  .mono { font-family:ui-monospace,monospace; font-size:12px; color:#333; }
-  .rel { color:var(--muted); font-size:12px; }
-  footer { padding:12px 20px; font-size:12px; color:var(--muted); max-width:1200px; margin:0 auto; }
-  #toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%) translateY(20px); background:#006644; color:#fff; padding:10px 18px; border-radius:8px; font-size:13px; opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; z-index:50; }
-  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+  /* Sistema de diseño 0.3.0-piloto — valores objetivo de
+     diseño/proyectos/traini/DESIGN.md §3 (revisión Practical UI).
+     Paleta cerrada. Sin sombras. Breakpoints: 896 (layout) y 600 (colapso). */
+  :root {
+    /* Color: texto con contraste AA; --muted solo para bordes */
+    --ink: #14201f;
+    --body: #333333;
+    --muted-text: #5c6b69;
+    --muted: #888888;
+    --surface: #ffffff;
+    --surface-alt: #f4f4f4;
+    --brand-strong: #0f6f71;
+    --peach: #fecf9f;
+
+    --font-sans: "Montserrat", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-serif: "Noto Serif", Georgia, "Times New Roman", serif;
+
+    --radius-sm: 10px;
+
+    /* Escala de 8 pt */
+    --s1: 8px;
+    --s2: 16px;
+    --s3: 24px;
+    --s4: 32px;
+    --s5: 48px;
+    --s6: 80px;
+
+    /* Escala tipográfica 1.250 sobre 16 px */
+    --t-label: 12px;
+    --t-small: 14px;
+    --t-body: 16px;
+    --t-h2: 25px;
+    --t-h1: 39px;
+    --t-stat: 31px;
+
+    --gutter: clamp(16px, 5vw, 80px);
+    --duration: 0.2s;
+    --focus: 2px solid var(--brand-strong);
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 120px;
+  }
+  body {
+    margin: 0;
+    background: var(--surface);
+    color: var(--body);
+    font-family: var(--font-sans);
+    font-size: var(--t-body);
+    line-height: 1.6;
+  }
+  h1, h2 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    color: var(--ink);
+    line-height: 1.2;
+  }
+  h1 { font-size: var(--t-h1); line-height: 1.1; }
+  h2 { font-size: var(--t-h2); }
+  p { margin: 0; }
+  code {
+    font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    font-size: 0.9em;
+    color: var(--ink);
+  }
+  :focus-visible { outline: var(--focus); outline-offset: 2px; }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .skip-link {
+    position: absolute;
+    left: var(--s2);
+    top: -72px;
+    z-index: 100;
+    padding: var(--s2) var(--s3);
+    background: var(--ink);
+    color: var(--surface);
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+    font-size: var(--t-small);
+  }
+  .skip-link:focus { top: var(--s2); }
+
+  /* Cabecera */
+  .masthead {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--s4);
+    padding: var(--s5) var(--gutter) var(--s4);
+    border-bottom: 30px solid var(--surface-alt);
+  }
+  .eyebrow {
+    margin: 0 0 var(--s1);
+    font-size: var(--t-label);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--brand-strong);
+  }
+  .lede {
+    max-width: 62ch;
+    margin-top: var(--s2);
+    font-size: var(--t-body);
+  }
+  .masthead__meta {
+    flex-shrink: 0;
+    text-align: right;
+    font-size: var(--t-small);
+    color: var(--muted-text);
+  }
+    .masthead__meta p + p { margin-top: var(--s1); }
+
+  /* Resumen */
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s3) var(--s4);
+    padding: var(--s2) var(--gutter);
+    border-bottom: 1px solid var(--surface-alt);
+  }
+  .summary__item {
+    min-width: 120px;
+    padding: var(--s1) var(--s2);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+  }
+  .summary__value {
+    display: block;
+    font-family: var(--font-serif);
+    font-size: var(--t-stat);
+    line-height: 1.1;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .summary__label {
+    display: block;
+    margin-top: var(--s1);
+    font-size: var(--t-label);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--body);
+  }
+  .summary__item--ok .summary__value { color: var(--brand-strong); }
+  /* El fallo se marca con forma (bloque) y texto, no solo con color.
+     Solo se resalta si hay algún fallo. */
+  .summary__item.is-alert { background: var(--peach); }
+
+  /* Filtros: etiqueta visible encima del campo, pista en el placeholder */
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--s2);
+    padding: var(--s2) var(--gutter);
+    background: var(--surface);
+    border-bottom: 1px solid var(--surface-alt);
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    min-width: 0;
+  }
+  .field label {
+    font-size: var(--t-small);
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .field--search {
+    flex: 1 1 240px;
+    max-width: 360px;
+  }
+  input[type="search"], select, .btn {
+    min-height: var(--s5);
+    font: inherit;
+    font-size: var(--t-small);
+    border-radius: var(--radius-sm);
+  }
+  input[type="search"] {
+    width: 100%;
+    padding: 0 var(--s2);
+    border: 1px solid var(--muted);
+    background: var(--surface);
+    color: var(--body);
+  }
+  input[type="search"]::placeholder { color: var(--muted-text); opacity: 1; }
+  select {
+    padding: 0 var(--s2);
+    border: 1px solid var(--muted);
+    background: var(--surface);
+    color: var(--body);
+  }
+  .btn {
+    padding: 0 var(--s3);
+    border: 1px solid var(--brand-strong);
+    background: var(--brand-strong);
+    color: var(--surface);
+    font-weight: 700;
+    cursor: pointer;
+    transition: background var(--duration), border-color var(--duration);
+  }
+  .btn:hover { background: var(--ink); border-color: var(--ink); }
+  .btn:focus-visible { outline-color: var(--ink); }
+  .btn--secondary {
+    background: transparent;
+    color: var(--brand-strong);
+    border-color: var(--brand-strong);
+  }
+  .btn--secondary:hover {
+    background: var(--surface-alt);
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+  .toolbar__meta {
+    font-size: var(--t-small);
+    color: var(--muted-text);
+    font-variant-numeric: tabular-nums;
+  }
+  .toolbar__metas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--s2);
+    margin-left: auto;
+  }
+
+  /* Tabla */
+  main { padding: var(--s4) var(--gutter) var(--s6); }
+  table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    background: var(--surface);
+  }
+  th {
+    padding: var(--s2);
+    background: var(--surface-alt);
+    color: var(--body);
+    font-size: var(--t-label);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-align: left;
+    border-bottom: 1px solid var(--muted);
+  }
+  th:nth-child(1) { width: 24%; }
+  th:nth-child(2) { width: 18%; }
+  th:nth-child(3) { width: 18%; }
+  th:nth-child(4) { width: 11%; }
+  th:nth-child(5) { width: 29%; }
+  /* Cabecera fija bajo la barra sticky (su altura exacta la pone fixHead) */
+  thead th {
+    position: sticky;
+    top: var(--thead-top, 81px);
+    z-index: 10;
+  }
+  td {
+    padding: var(--s2);
+    font-size: var(--t-small);
+    vertical-align: top;
+    border-bottom: 1px solid var(--surface-alt);
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: var(--surface-alt); }
+
+  .cell-name {
+    display: block;
+    font-size: var(--t-body);
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .cell-id, .cell-type {
+    display: block;
+    font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    font-size: var(--t-label);
+  }
+  .cell-id { margin-top: var(--s1); color: var(--muted-text); }
+  .cell-type { color: var(--muted-text); }
+  .cell-where { display: block; margin-top: var(--s1); font-size: var(--t-small); color: var(--muted-text); }
+  .cell-sched { display: block; margin-top: var(--s1); }
+  .cell-when { display: block; }
+  .cell-rel { display: block; font-size: var(--t-small); color: var(--muted-text); }
+  .cell-detail { color: var(--body); }
+  /* En móvil la ficha se pliega con este botón; en escritorio no existe */
+  .row__toggle { display: none; }
+
+  /* Estados: texto + forma, nunca solo color */
+  .badge {
+    display: inline-block;
+    padding: 4px var(--s1);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    font-size: var(--t-label);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .badge--ok { background: var(--brand-strong); color: var(--surface); }
+  .badge--fallo, .badge--roto {
+    background: var(--peach);
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+  .badge--apagado {
+    background: var(--surface-alt);
+    color: var(--body);
+    border-color: var(--muted);
+  }
+  .badge--manual {
+    background: var(--surface);
+    color: var(--body);
+    border-color: var(--muted);
+  }
+
+  /* Vacío y error */
+  .empty {
+    padding: var(--s5) var(--s3);
+    border: 1px solid var(--muted);
+    border-radius: var(--radius-sm);
+    text-align: center;
+  }
+  .empty h2 { margin-bottom: var(--s1); }
+  .empty p {
+    max-width: 52ch;
+    margin: 0 auto var(--s3);
+    color: var(--body);
+  }
+  .empty__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--s2);
+  }
+
+  /* Pie */
+  footer {
+    padding: var(--s3) var(--gutter) var(--s5);
+    border-top: 30px solid var(--surface-alt);
+    font-size: var(--t-small);
+    color: var(--muted-text);
+  }
+  footer p + p { margin-top: var(--s1); }
+  footer code { color: var(--ink); }
+
+  /* Aviso */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: var(--s3);
+    z-index: 50;
+    max-width: min(560px, calc(100% - 32px));
+    padding: var(--s2) var(--s3);
+    border: 1px solid var(--muted);
+    border-left: 4px solid var(--brand-strong);
+    border-radius: var(--radius-sm);
+    background: var(--ink);
+    color: var(--surface);
+    font-size: var(--t-small);
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 16px);
+    transition: opacity var(--duration), transform var(--duration);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast--err { border-left-color: var(--peach); }
+
+  /* Compacto: la tabla pasa a tarjetas de 2 columnas (896) */
+  @media (max-width: 896px) {
+    h1 { font-size: var(--t-stat); }
+    .masthead {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--s2);
+    }
+    .masthead__meta { text-align: left; }
+        .summary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--s2) var(--s3);
+    }
+    .summary__item { flex: none; }
+    .summary__item.is-alert { justify-self: start; }
+
+    .toolbar { position: static; }
+    .toolbar__visibles { margin-left: 0; }
+
+    table, thead, tbody, tr, td { display: block; }
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    table { border: 0; background: transparent; }
+    thead th { position: static; }
+    tbody {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--s2);
+    }
+    tbody tr {
+      border: 1px solid var(--muted);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      min-width: 0;
+    }
+    tbody tr:hover { background: var(--surface); }
+    tbody td { padding: var(--s1) var(--s2); border: 0; }
+    tbody td:first-child { padding-top: var(--s2); }
+    tbody td:last-child { padding-bottom: var(--s2); }
+    tbody td::before {
+      content: attr(data-label);
+      display: block;
+      margin-bottom: 4px;
+      font-size: var(--t-label);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted-text);
+    }
+    tbody td:first-child::before { content: none; }
+  }
+
+  /* Colapso: una columna (600) */
+  @media (max-width: 600px) {
+    /* Cabecera compacta: el título manda y la explicación va a dos líneas */
+    .masthead {
+      gap: var(--s1);
+      padding: var(--s3) var(--gutter) var(--s2);
+      border-bottom-width: 8px;
+    }
+    h1 { font-size: var(--t-h2); }
+    .lede {
+      margin-top: var(--s1);
+      font-size: var(--t-small);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .masthead__meta { font-size: var(--t-label); }
+
+    /* Barra: buscador y estado comparten fila; botón y metas, debajo */
+    .toolbar {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      gap: var(--s1);
+      align-items: end;
+    }
+    .field, .field--search { width: 100%; max-width: none; }
+    .toolbar .btn, .toolbar__metas { grid-column: 1 / -1; }
+    .btn { width: 100%; }
+    .toolbar__metas { margin-left: 0; }
+    .toolbar__meta { font-size: var(--t-label); }
+
+    /* Ficha: nombre, estado y «hace cuánto»; el resto se despliega */
+    tbody { grid-template-columns: 1fr; }
+    tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0 var(--s1);
+      padding: var(--s1) var(--s2);
+    }
+    tbody td, tbody td:first-child, tbody td:last-child { padding: 0; }
+    tbody td:first-child {
+      grid-area: 1 / 1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0 var(--s1);
+    }
+    tbody td:first-child::before { content: none; }
+    tbody td:nth-child(4) { grid-area: 1 / 2; justify-self: end; }
+    tbody td:nth-child(4)::before { content: none; }
+    tbody td:nth-child(3) { grid-area: 2 / 1 / auto / -1; }
+    tbody td:nth-child(2) { grid-area: 3 / 1 / auto / -1; }
+    tbody td:nth-child(5) { grid-area: 4 / 1 / auto / -1; }
+
+    .cell-name { flex: 1 1 0; min-width: 0; }
+    .cell-id, .cell-where { flex: 1 1 100%; }
+
+    .row__toggle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: var(--s5);
+      height: var(--s5);
+      min-height: var(--s5);
+      margin: calc(-1 * var(--s1)) calc(-1 * var(--s1)) 0 0;
+      padding: 0;
+      border: 0;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--ink);
+      font: inherit;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .row__chev { transition: transform var(--duration); }
+    tbody tr[data-open="true"] .row__chev { transform: rotate(180deg); }
+    tbody tr:not([data-open="true"]) > td:nth-child(2),
+    tbody tr:not([data-open="true"]) > td:nth-child(5),
+    tbody tr:not([data-open="true"]) .cell-id,
+    tbody tr:not([data-open="true"]) .cell-where,
+    tbody tr:not([data-open="true"]) .cell-when { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
 </style>
 </head>
 <body>
-<header>
+<a class="skip-link" href="#main">Saltar al contenido</a>
+
+<header class="masthead">
   <div>
-    <h1>Automatizaciones — control</h1>
-    <p>Tus automatizaciones · última vez que corrieron · se actualiza cada hora</p>
+    <p class="eyebrow">Panel de control</p>
+    <h1>Automatizaciones</h1>
+    <p class="lede">Qué corre, cuándo corrió y qué está roto. El estado se calcula por cadencia, nunca a mano.</p>
   </div>
-  <div id="total"></div>
+  <div class="masthead__meta">
+    <p id="updated">Cargando datos…</p>
+  </div>
 </header>
 
-<div class="toolbar">
-  <input type="search" id="q" placeholder="Filtrar, ej: n8n, cron, plex…">
-  <select id="fEstado">
-    <option value="">Todos los estados</option>
-    <option value="ok">OK</option>
-    <option value="fallo">Fallo</option>
-    <option value="roto">Roto</option>
-    <option value="manual">Manual</option>
-  </select>
-  <button class="primary" id="btnAhora">Actualizar ahora</button>
-  <span id="cuenta" style="font-size:12px;color:var(--muted)"></span>
-</div>
-<div id="stats"></div>
-<div id="updated"></div>
+<section class="summary" aria-label="Resumen por estado">
+  <div class="summary__item">
+    <span class="summary__value" id="statTotal">—</span>
+    <span class="summary__label">Total</span>
+  </div>
+  <div class="summary__item summary__item--ok">
+    <span class="summary__value" id="statOk">—</span>
+    <span class="summary__label">OK</span>
+  </div>
+  <div class="summary__item" id="statBadItem">
+    <span class="summary__value" id="statBad">—</span>
+    <span class="summary__label">Fallo / roto</span>
+  </div>
+  <div class="summary__item">
+    <span class="summary__value" id="statManual">—</span>
+    <span class="summary__label">Manual</span>
+  </div>
+</section>
 
-<main>
-<table>
-  <thead><tr><th>Automatización</th><th>Tipo / Cuándo</th><th>Última vez</th><th>Estado</th><th>Detalle</th></tr></thead>
-  <tbody id="tbody"></tbody>
-</table>
+<div class="toolbar">
+  <div class="field field--search">
+    <label for="q">Buscar</label>
+    <input type="search" id="q" placeholder="n8n, cron, NAS…" autocomplete="off">
+  </div>
+  <div class="field">
+    <label for="fEstado">Estado</label>
+    <select id="fEstado">
+      <option value="">Todos</option>
+      <option value="ok">OK</option>
+      <option value="fallo">Fallo</option>
+      <option value="roto">Roto</option>
+      <option value="apagado">Apagado</option>
+      <option value="manual">Manual</option>
+    </select>
+  </div>
+  <button class="btn" id="btnAhora" type="button">Actualizar ahora</button>
+  <button class="btn btn--secondary" id="btnLimpiar" type="button" hidden>Limpiar filtros</button>
+  <div class="toolbar__metas">
+    <p class="toolbar__meta toolbar__visibles" id="visibles" aria-live="polite" aria-atomic="true">—</p>
+    <p class="toolbar__meta toolbar__cuenta" id="cuenta"></p>
+  </div>
+</div>
+
+<main id="main" aria-busy="true">
+  <table id="tabla">
+    <caption class="sr-only">Automatizaciones, tipo, última ejecución y estado</caption>
+    <thead>
+      <tr>
+        <th scope="col">Automatización</th>
+        <th scope="col">Tipo y cadencia</th>
+        <th scope="col">Última ejecución</th>
+        <th scope="col">Estado</th>
+        <th scope="col">Detalle</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+  <div class="empty" id="empty" hidden>
+    <h2 id="emptyTitle">Ninguna automatización coincide</h2>
+    <p id="emptyText">Prueba con otro texto o quita el filtro de estado.</p>
+    <div class="empty__actions">
+      <button class="btn btn--secondary" id="btnLimpiarVacio" type="button" hidden>Limpiar filtros</button>
+      <button class="btn btn--secondary" id="btnReintentar" type="button" hidden>Reintentar</button>
+    </div>
+  </div>
 </main>
 
-<footer>Fuente: <code>automatizaciones.json</code> (generado por <code>update.py</code> cada hora) · Servido en <code>:8081/automatizaciones/automatizaciones.html</code> · Detalle completo en <code>INVENTARIO.md</code></footer>
-<div id="toast" role="status"></div>
+<footer>
+  <p>Fuente: <code>automatizaciones.json</code>, generado por <code>update.py</code> cada hora. Detalle completo en <code>INVENTARIO.md</code>.</p>
+  <p>Servido en <code>:8081/automatizaciones/automatizaciones.html</code>.</p>
+</footer>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
-const URL_JSON = 'automatizaciones.json';
-let DATA = {generado:null, items:[]};
+  const URL_JSON = 'automatizaciones.json';
+  const ESTADOS = {
+    ok: ['ok', 'OK'],
+    fallo: ['fallo', 'Fallo'],
+    roto: ['roto', 'Roto'],
+    apagado: ['apagado', 'Apagado'],
+    manual: ['manual', 'Manual']
+  };
+  let DATA = { generado: null, items: [] };
+  let toastTimer = null;
+  const openRows = new Set();
 
-function esc(s){ return (s||'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
-function fmtFecha(iso){
-  if(!iso) return '—';
-  try {
-    const d = new Date(iso);
-    return d.toLocaleString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
-  } catch(e){ return iso; }
-}
-function rel(iso){
-  if(!iso) return 'sin dato';
-  const ms = Date.now() - new Date(iso).getTime();
-  if(ms < 0) return 'futuro';
-  const m = Math.floor(ms/60000);
-  if(m < 1) return 'ahora mismo';
-  if(m < 60) return `hace ${m} min`;
-  const h = Math.floor(m/60);
-  if(h < 48) return `hace ${h} h`;
-  const d = Math.floor(h/24);
-  return `hace ${d} días`;
-}
-function badge(e){
-  const map = {ok:['b-ok','OK'], fallo:['b-fallo','FALLO'], roto:['b-roto','ROTO'], apagado:['b-apagado','APAGADO'], manual:['b-manual','MANUAL']};
-  const c = map[e] || map.manual;
-  return `<span class="badge ${c[0]}">${c[1]}</span>`;
-}
-
-async function cargar(silencioso){
-  try {
-    const r = await fetch(URL_JSON, {cache:'no-store'});
-    if(!r.ok) throw new Error('HTTP '+r.status);
-    DATA = await r.json();
-    render();
-    if(!silencioso) toast('Actualizado · ' + (DATA.generado||''));
-  } catch(e){ toast('No se pudo leer '+URL_JSON, true); }
-}
-
-function render(){
-  const q = document.getElementById('q').value.toLowerCase();
-  const fe = document.getElementById('fEstado').value;
-  const tb = document.getElementById('tbody');
-  tb.innerHTML = '';
-  const items = (DATA.items||[]).filter(it => {
-    if(fe && it.estado !== fe) return false;
-    if(!q) return true;
-    return ((it.nombre||'')+' '+(it.tipo||'')+' '+(it.schedule||'')+' '+(it.donde||'')+' '+(it.detalle||'')).toLowerCase().includes(q);
-  });
-  for(const it of items){
-    const tr = document.createElement('tr');
-    tr.innerHTML = `<td><b>${esc(it.nombre)}</b><br><span class="mono">${esc(it.id||'')}</span><br><span class="rel">${esc(it.donde||'')}</span></td>
-      <td><span class="mono">${esc(it.tipo||'')}</span><br>${esc(it.schedule||'')}</td>
-      <td>${fmtFecha(it.lastRun)}<br><span class="rel">${rel(it.lastRun)}</span></td>
-      <td>${badge(it.estado)}</td>
-      <td>${esc(it.detalle||'')}</td>`;
-    tb.appendChild(tr);
+  // Filtros compartibles: ?q=n8n&estado=fallo — se lee al abrir y se escribe al filtrar.
+  function leerURL() {
+    let p;
+    try { p = new URLSearchParams(location.search); } catch (e) { return; }
+    const q = p.get('q'), fe = p.get('estado');
+    if (q) $('q').value = q.slice(0, 100);
+    if (fe && [...$('fEstado').options].some(o => o.value === fe)) $('fEstado').value = fe;
   }
-  const all = DATA.items||[];
-  const c = s => all.filter(x=>x.estado===s).length;
-  document.getElementById('stats').textContent = `${items.length} visibles · ${all.length} total · OK ${c('ok')} · Fallo ${c('fallo')} · Roto ${c('roto')} · Apagado ${c('apagado')} · Manual ${c('manual')}`;
-  document.getElementById('total').textContent = all.length + ' automatizaciones';
-  document.getElementById('updated').textContent = `Datos generados: ${DATA.generado||'—'} · Esta página se refresca cada hora`;
-}
+  function escribirURL() {
+    const p = new URLSearchParams();
+    const q = $('q').value.trim(), fe = $('fEstado').value;
+    if (q) p.set('q', q);
+    if (fe) p.set('estado', fe);
+    const s = p.toString();
+    try { history.replaceState(null, '', s ? '?' + s : location.pathname); }
+    catch (e) { /* file:// u otros esquemas sin replaceState */ }
+  }
 
-let toastTimer=null;
-function toast(msg, isErr){
-  const t=document.getElementById('toast');
-  t.textContent=msg; t.style.background = isErr ? '#bf2600' : '#006644';
-  t.classList.add('show'); clearTimeout(toastTimer);
-  toastTimer=setTimeout(()=>t.classList.remove('show'),2600);
-}
+  // Cabecera fija bajo la barra sticky (su altura varía si la barra se envuelve)
+  function fixHead() {
+    const tb = document.querySelector('.toolbar');
+    if (tb) document.documentElement.style.setProperty('--thead-top', tb.offsetHeight + 'px');
+  }
 
-document.getElementById('q').oninput = render;
-document.getElementById('fEstado').onchange = render;
-document.getElementById('btnAhora').onclick = ()=>cargar(false);
+  const $ = id => document.getElementById(id);
 
-// auto-refresh cada hora (3600000 ms) + cuenta atrás
-let seg = 3600;
-setInterval(()=>{ seg--; if(seg<=0){ seg=3600; cargar(true); } document.getElementById('cuenta').textContent = `próxima auto-actualización en ${Math.floor(seg/60)}:${String(seg%60).padStart(2,'0')}`; }, 1000);
+  function esc(s) {
+    return (s || '').replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
 
-cargar(true);
+  function fmtFecha(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleString('es-ES', {
+      timeZone: 'Europe/Madrid',
+      day: '2-digit', month: '2-digit', year: 'numeric',
+      hour: '2-digit', minute: '2-digit'
+    });
+  }
+
+  function rel(iso) {
+    if (!iso) return 'sin dato';
+    const ms = Date.now() - new Date(iso).getTime();
+    if (Number.isNaN(ms)) return 'sin dato';
+    if (ms < 0) return 'futuro';
+    const m = Math.floor(ms / 60000);
+    if (m < 1) return 'ahora mismo';
+    if (m < 60) return `hace ${m} min`;
+    const h = Math.floor(m / 60);
+    if (h < 48) return `hace ${h} h`;
+    const d = Math.floor(h / 24);
+    return `hace ${d} ${d === 1 ? 'día' : 'días'}`;
+  }
+
+  function badge(estado) {
+    const [mod, label] = ESTADOS[estado] || ['manual', estado || '—'];
+    return `<span class="badge badge--${mod}">${esc(label)}</span>`;
+  }
+
+  // modo: 'vacio' (filtros sin resultados), 'error' (no carga), 'datos' (sin datos)
+  function setEmpty(title, text, modo) {
+    $('emptyTitle').textContent = title;
+    $('emptyText').textContent = text;
+    $('btnLimpiarVacio').hidden = modo !== 'vacio';
+    $('btnReintentar').hidden = modo !== 'error';
+  }
+
+  function render() {
+    const q = $('q').value.trim().toLowerCase();
+    const fe = $('fEstado').value;
+    const all = DATA.items || [];
+    const items = all.filter(it => {
+      if (fe && it.estado !== fe) return false;
+      if (!q) return true;
+      return [it.nombre, it.tipo, it.schedule, it.donde, it.detalle, it.id]
+        .some(v => (v || '').toLowerCase().includes(q));
+    });
+    // Lo roto arriba: en un panel de control el fallo manda sobre el orden del JSON.
+    const PESO = { fallo: 0, roto: 0 };
+    items.sort((a, b) => (PESO[a.estado] ?? 1) - (PESO[b.estado] ?? 1));
+
+    const tb = $('tbody');
+    tb.innerHTML = '';
+    const frag = document.createDocumentFragment();
+
+    for (const it of items) {
+      const tr = document.createElement('tr');
+      const abierta = openRows.has(it.id);
+      if (abierta) tr.dataset.open = 'true';
+      tr.innerHTML = `
+        <td data-label="Automatización">
+          <span class="cell-name">${esc(it.nombre)}</span>
+          <button class="row__toggle" type="button" aria-expanded="${abierta}">
+            <span class="sr-only">Detalle de ${esc(it.nombre)}</span>
+            <span class="row__chev" aria-hidden="true">▾</span>
+          </button>
+          <span class="cell-id">${esc(it.id)}</span>
+          <span class="cell-where">${esc(it.donde)}</span>
+        </td>
+        <td data-label="Tipo y cadencia">
+          <span class="cell-type">${esc(it.tipo)}</span>
+          <span class="cell-sched">${esc(it.schedule)}</span>
+        </td>
+        <td data-label="Última ejecución">
+          <span class="cell-when">${fmtFecha(it.lastRun)}</span>
+          <span class="cell-rel">${rel(it.lastRun)}</span>
+        </td>
+        <td data-label="Estado">${badge(it.estado)}</td>
+        <td data-label="Detalle" class="cell-detail">${esc(it.detalle)}</td>`;
+      const toggle = tr.querySelector('.row__toggle');
+      toggle.onclick = () => {
+        const abre = !openRows.has(it.id);
+        if (abre) openRows.add(it.id); else openRows.delete(it.id);
+        if (abre) tr.dataset.open = 'true'; else delete tr.dataset.open;
+        toggle.setAttribute('aria-expanded', String(abre));
+      };
+      frag.appendChild(tr);
+    }
+    tb.appendChild(frag);
+
+    const count = s => all.filter(x => x.estado === s).length;
+    const bad = count('fallo') + count('roto');
+    $('statTotal').textContent = all.length;
+    $('statOk').textContent = count('ok');
+    $('statBad').textContent = bad;
+    $('statBadItem').classList.toggle('is-alert', bad > 0);
+    $('statManual').textContent = count('manual');
+    $('visibles').textContent = `${items.length} de ${all.length} visibles`;
+    $('updated').textContent = DATA.generado
+      ? `Datos: ${fmtFecha(DATA.generado)}`
+      : 'Sin datos';
+
+    const vacio = items.length === 0;
+    $('tabla').hidden = vacio;
+    $('empty').hidden = !vacio;
+    $('btnLimpiar').hidden = vacio || !(q || fe);
+
+    if (vacio) {
+      if (all.length === 0) {
+        setEmpty(
+          'Todavía no hay datos',
+          'Cuando automatizaciones.json tenga items, aparecerán aquí.',
+          'datos'
+        );
+      } else {
+        setEmpty(
+          'Ninguna automatización coincide',
+          'Prueba con otro texto o quita el filtro de estado.',
+          'vacio'
+        );
+      }
+    }
+  }
+
+  async function cargar(silencioso) {
+    const main = $('main');
+    main.setAttribute('aria-busy', 'true');
+    try {
+      const r = await fetch(URL_JSON, { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      DATA = await r.json();
+      render();
+      if (!silencioso) {
+        toast('Actualizado · ' + (DATA.generado ? fmtFecha(DATA.generado) : 'sin fecha'));
+      }
+    } catch (e) {
+      $('tabla').hidden = true;
+      $('empty').hidden = false;
+      $('btnLimpiar').hidden = true;
+      setEmpty(
+        'No se pudo cargar el panel',
+        'Revisa que automatizaciones.json esté disponible y vuelve a intentarlo.',
+        'error'
+      );
+      $('updated').textContent = 'Sin conexión con el JSON';
+      toast('No se pudo leer ' + URL_JSON, true);
+    } finally {
+      main.setAttribute('aria-busy', 'false');
+    }
+  }
+
+  function limpiar() {
+    $('q').value = '';
+    $('fEstado').value = '';
+    render();
+    escribirURL();
+    $('q').focus();
+  }
+
+  function toast(msg, isErr) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast show' + (isErr ? ' toast--err' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.className = 'toast'; }, 3000);
+  }
+
+  $('q').addEventListener('input', () => { render(); escribirURL(); });
+  $('fEstado').addEventListener('change', () => { render(); escribirURL(); });
+  $('btnAhora').addEventListener('click', () => cargar(false));
+  $('btnLimpiar').addEventListener('click', limpiar);
+  $('btnLimpiarVacio').addEventListener('click', limpiar);
+  $('btnReintentar').addEventListener('click', () => cargar(false));
+
+  // Auto-refresh horario + cuenta atrás sin deriva
+  let proxima = Date.now() + 3600000;
+  function tick() {
+    const left = Math.max(0, proxima - Date.now());
+    const s = Math.ceil(left / 1000);
+    $('cuenta').textContent =
+      `Próxima actualización en ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    if (left <= 0) {
+      proxima = Date.now() + 3600000;
+      cargar(true);
+    }
+  }
+  setInterval(tick, 1000);
+  tick();
+
+  leerURL();
+  fixHead();
+  addEventListener('resize', fixHead);
+  addEventListener('load', fixHead);
+  cargar(true);
 </script>
 </body>
 </html>
