@@ -1,5 +1,5 @@
 {
-  "generado": "2026-11-30T06:00:02+01:00",
+  "generado": "2026-12-27T21:00:03+01:00",
   "items": [
     {
       "id": "docker-auto-update",
@@ -8,8 +8,9 @@
       "donde": "NAS Docker (n8n-n8n-1)",
       "schedule": "cada 7 h",
       "estado": "ok",
-      "lastRun": "2026-11-30T04:00:40.179Z",
-      "detalle": "ejecución 710 · success"
+      "lastRun": "2026-12-22T08:00:40.354Z",
+      "detalle": "ejecución 875 · success",
+      "enabled": true
     },
     {
       "id": "monitor-nas-salud",
@@ -18,8 +19,9 @@
       "donde": "NAS Docker (n8n-n8n-1)",
       "schedule": "cada 6 h",
       "estado": "ok",
-      "lastRun": "2026-11-29T23:00:05.110Z",
-      "detalle": "ejecución 709 · success · doc nas/docs/n8n-monitor-nas-salud.md"
+      "lastRun": "2026-12-22T05:00:05.805Z",
+      "detalle": "ejecución 874 · success · doc nas/docs/n8n-monitor-nas-salud.md",
+      "enabled": true
     },
     {
       "id": "errores-diarios-ingles",
@@ -27,9 +29,10 @@
       "tipo": "cron",
       "donde": "NAS cron → contenedor smanx_opencode-1",
       "schedule": "23:55 diario",
-      "estado": "ok",
-      "lastRun": "2026-11-29T23:55:11+01:00",
-      "detalle": "último .md 2026-11-29.md · con correcciones · log /home/emlami/errores-diarios.log"
+      "estado": "apagado",
+      "lastRun": "2026-12-21T23:55:07+01:00",
+      "detalle": "último .md 2026-11-29.md · sin correcciones (2026-12-21) · log /home/emlami/errores-diarios.log",
+      "enabled": false
     },
     {
       "id": "modelos-opencode",
@@ -38,8 +41,9 @@
       "donde": "NAS cron + LangGraph",
       "schedule": "07:00, cada 14 días",
       "estado": "ok",
-      "lastRun": "2026-11-29T07:00:00+01:00",
-      "detalle": "chequeo diario, real cada 14 d · log modelos-opencode-langgraph/logs/langgraph.log"
+      "lastRun": "2026-12-14T07:00:00+01:00",
+      "detalle": "chequeo diario, real cada 14 d · log modelos-opencode-langgraph/logs/langgraph.log",
+      "enabled": true
     },
     {
       "id": "ofertas-ia",
@@ -48,8 +52,9 @@
       "donde": "NAS cron + LangGraph",
       "schedule": "07:00 chequeo diario → cada 4 d",
       "estado": "ok",
-      "lastRun": "2026-11-29T07:00:01+01:00",
-      "detalle": "cron 0 7 * * * + cada-4-dias.sh · log ofertas-ia-langgraph/logs/cron.log"
+      "lastRun": "2026-12-27T07:02:48+01:00",
+      "detalle": "cron 0 7 * * * + cada-4-dias.sh · log ofertas-ia-langgraph/logs/cron.log",
+      "enabled": true
     },
     {
       "id": "newsletter-radar-tech",
@@ -58,18 +63,42 @@
       "donde": "NAS cron",
       "schedule": "07:05 chequeo diario → cada 6 d",
       "estado": "ok",
-      "lastRun": "2026-11-28T07:05:03+01:00",
-      "detalle": "envía el numero-*.html más reciente (ahora numero-002.html) · cron /etc/cron.d/newsletter-radar + cada-6-dias.sh · log newsletter-radar-tech/logs/cron.log"
+      "lastRun": "2026-12-27T07:05:04+01:00",
+      "detalle": "envía el numero-*.html más reciente (ahora numero-003.html) · cron /etc/cron.d/newsletter-radar + cada-6-dias.sh · log newsletter-radar-tech/logs/cron.log",
+      "enabled": true
+    },
+    {
+      "id": "newsletter-radar-ocio",
+      "nombre": "Newsletter Radar Ocio",
+      "tipo": "cron",
+      "donde": "NAS cron → contenedor opencode",
+      "schedule": "08:15 chequeo diario → cada 7 d",
+      "estado": "fallo",
+      "lastRun": "2026-12-16T08:30:35+01:00",
+      "detalle": "genera y envía el número de la semana (ahora numero-003.html) · cron /etc/cron.d/newsletter-ocio + cada-7-dias.sh · log newsletter-radar-ocio/logs/cron.log",
+      "enabled": true
     },
     {
       "id": "plex-ingest",
       "nombre": "Ingesta Plex",
       "tipo": "cron",
-      "donde": "NAS cron",
-      "schedule": "cada 10 min",
+      "donde": "NAS cron + plex-watch.service",
+      "schedule": "cada hora + eventos",
       "estado": "ok",
-      "lastRun": "2026-11-30T06:00:01+01:00",
-      "detalle": "modo link · log /volume1/docker/plex-ingest/ingest.log"
+      "lastRun": "2026-12-27T21:00:02+01:00",
+      "detalle": "cron horario + eventos (plex-watch) · modo link · log /volume1/docker/plex-ingest/ingest.log",
+      "enabled": true
+    },
+    {
+      "id": "youtube-ingest",
+      "nombre": "Ingesta YouTube → Plex",
+      "tipo": "cron",
+      "donde": "NAS cron → Plex (biblioteca YouTube)",
+      "schedule": "05:00 diario · yt-dlp -U dom. 04:15",
+      "estado": "ok",
+      "lastRun": "2026-12-27T15:48:30+01:00",
+      "detalle": "fin · descargados=0 · descartados=0 · borrados=0 · errores=0 · 28 canales · retención 30 d · yt-dlp -U dom. 04:15 · log /volume1/docker/youtube-ingest/ingest.log",
+      "enabled": true
     },
     {
       "id": "anki-push",
@@ -82,14 +111,24 @@
       "detalle": "script nas/scripts/anki-push.sh · sin cron"
     },
     {
+      "id": "suite-saas-anki",
+      "nombre": "Mazos SaaS → Anki",
+      "tipo": "manual",
+      "donde": "NAS manual (Docker + anki-sync)",
+      "schedule": "manual",
+      "estado": "manual",
+      "lastRun": null,
+      "detalle": "publicar-apkg-saas.sh + anki-push-saas.sh → anki-sync :27701 · .apkg en :8082/saas-reglas.apkg · sin cron"
+    },
+    {
       "id": "backup-opencode",
       "nombre": "Backup de opencode",
       "tipo": "manual",
       "donde": "NAS manual",
       "schedule": "manual",
       "estado": "manual",
-      "lastRun": null,
-      "detalle": "script nas/scripts/backup-opencode.sh · pendiente decidir horario"
+      "lastRun": "2026-12-22T05:34:00+01:00",
+      "detalle": "script nas/scripts/backup-opencode.sh · pendiente decidir horario · última ejecución desde panel: success"
     },
     {
       "id": "kanban-sync",
@@ -98,7 +137,7 @@
       "donde": "contenedor static-tools :8081",
       "schedule": "al guardar",
       "estado": "ok",
-      "lastRun": "2026-11-29T22:23:38+01:00",
+      "lastRun": "2026-11-30T06:25:30+01:00",
       "detalle": "PUT kanban/kanban.json"
     },
     {
@@ -108,8 +147,20 @@
       "donde": "NAS cron → contenedor opencode",
       "schedule": "08:00 días alternos",
       "estado": "ok",
-      "lastRun": "2026-11-29T07:00:05+01:00",
-      "detalle": "log /home/emlami/vikunja-digest.log"
+      "lastRun": "2026-12-27T07:00:08+01:00",
+      "detalle": "log /home/emlami/vikunja-digest.log",
+      "enabled": true
+    },
+    {
+      "id": "vikunja-calendar",
+      "nombre": "Citas Vikunja → calendario",
+      "tipo": "cron",
+      "donde": "NAS cron → contenedor opencode",
+      "schedule": "cada 15 min",
+      "estado": "ok",
+      "lastRun": "2026-12-27T21:00:02+01:00",
+      "detalle": "sin cambios (2 cita(s) ya enviadas) · log /home/emlami/vikunja-calendar.log · doc nas/docs/vikunja.md",
+      "enabled": true
     },
     {
       "id": "opencode-password-file",

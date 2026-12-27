@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&amp;family=Noto+Serif:wght@400;700&amp;display=swap" rel="stylesheet">
 <style>
   /* Sistema de diseño 0.3.0-piloto — valores objetivo de
-     diseño/proyectos/traini/DESIGN.md §3 (revisión Practical UI).
+     diseño/proyectos/traini/DESIGN.md §3 (revisiones Practical UI y Refactoring UI).
      Paleta cerrada. Sin sombras. Breakpoints: 896 (layout) y 600 (colapso). */
   :root {
     /* Color: texto con contraste AA; --muted solo para bordes */
@@ -76,7 +76,7 @@
   p { margin: 0; }
   code {
     font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
-    font-size: 0.9em;
+    font-size: inherit;
     color: var(--ink);
   }
   :focus-visible { outline: var(--focus); outline-offset: 2px; }
@@ -142,7 +142,6 @@
     flex-wrap: wrap;
     gap: var(--s3) var(--s4);
     padding: var(--s2) var(--gutter);
-    border-bottom: 1px solid var(--surface-alt);
   }
   .summary__item {
     min-width: 120px;
@@ -165,12 +164,16 @@
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--body);
+    color: var(--muted-text);
   }
-  .summary__item--ok .summary__value { color: var(--brand-strong); }
-  /* El fallo se marca con forma (bloque) y texto, no solo con color.
-     Solo se resalta si hay algún fallo. */
-  .summary__item.is-alert { background: var(--peach); }
+  /* El fallo se marca con forma (bloque + borde) y texto, no solo con color.
+     Solo se resalta si hay algún fallo; las cifras OK no compiten con él. */
+  .summary__item.is-alert {
+    background: var(--peach);
+    border-color: var(--ink);
+    border-left: 4px solid var(--ink);
+  }
+  .summary__item.is-alert .summary__label { color: var(--ink); }
 
   /* Filtros: etiqueta visible encima del campo, pista en el placeholder */
   .toolbar {
@@ -241,6 +244,13 @@
     color: var(--ink);
     border-color: var(--ink);
   }
+  .btn--small {
+    min-height: 36px;
+    padding: 0 var(--s2);
+    font-size: var(--t-label);
+    white-space: nowrap;
+  }
+  .btn:disabled { opacity: .55; cursor: wait; }
   .toolbar__meta {
     font-size: var(--t-small);
     color: var(--muted-text);
@@ -260,27 +270,26 @@
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
-    border: 1px solid var(--muted);
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-    background: var(--surface);
+    background: transparent;
   }
   th {
-    padding: var(--s2);
+    padding: var(--s2) var(--s3);
     background: var(--surface-alt);
-    color: var(--body);
+    color: var(--muted-text);
     font-size: var(--t-label);
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     text-align: left;
-    border-bottom: 1px solid var(--muted);
   }
-  th:nth-child(1) { width: 24%; }
-  th:nth-child(2) { width: 18%; }
-  th:nth-child(3) { width: 18%; }
-  th:nth-child(4) { width: 11%; }
-  th:nth-child(5) { width: 29%; }
+  th:first-child { border-radius: var(--radius-sm) 0 0 0; }
+  th:last-child { border-radius: 0 var(--radius-sm) 0 0; }
+  th:nth-child(1) { width: 22%; }
+  th:nth-child(2) { width: 16%; }
+  th:nth-child(3) { width: 15%; }
+  th:nth-child(4) { width: 9%; }
+  th:nth-child(5) { width: 23%; }
+  th:nth-child(6) { width: 15%; }
   /* Cabecera fija bajo la barra sticky (su altura exacta la pone fixHead) */
   thead th {
     position: sticky;
@@ -288,7 +297,7 @@
     z-index: 10;
   }
   td {
-    padding: var(--s2);
+    padding: var(--s2) var(--s3);
     font-size: var(--t-small);
     vertical-align: top;
     border-bottom: 1px solid var(--surface-alt);
@@ -307,7 +316,7 @@
   .cell-id, .cell-type {
     display: block;
     font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
-    font-size: var(--t-label);
+    font-size: var(--t-small);
   }
   .cell-id { margin-top: var(--s1); color: var(--muted-text); }
   .cell-type { color: var(--muted-text); }
@@ -316,6 +325,7 @@
   .cell-when { display: block; }
   .cell-rel { display: block; font-size: var(--t-small); color: var(--muted-text); }
   .cell-detail { color: var(--body); }
+  .cell-actions { display: flex; flex-wrap: wrap; gap: var(--s1); }
   /* En móvil la ficha se pliega con este botón; en escritorio no existe */
   .row__toggle { display: none; }
 
@@ -348,12 +358,22 @@
     border-color: var(--muted);
   }
 
-  /* Vacío y error */
+  /* Vacío y error: panel con tinte y borde de acento, sin contorno pesado */
   .empty {
     padding: var(--s5) var(--s3);
-    border: 1px solid var(--muted);
+    border: 0;
+    border-top: 4px solid var(--brand-strong);
     border-radius: var(--radius-sm);
+    background: var(--surface-alt);
     text-align: center;
+  }
+  .empty[data-mode="error"] { border-top-color: var(--peach); }
+  .empty__icon {
+    display: block;
+    width: var(--s4);
+    height: var(--s4);
+    margin: 0 auto var(--s2);
+    color: var(--brand-strong);
   }
   .empty h2 { margin-bottom: var(--s1); }
   .empty p {
@@ -386,7 +406,7 @@
     z-index: 50;
     max-width: min(560px, calc(100% - 32px));
     padding: var(--s2) var(--s3);
-    border: 1px solid var(--muted);
+    border: 0;
     border-left: 4px solid var(--brand-strong);
     border-radius: var(--radius-sm);
     background: var(--ink);
@@ -440,12 +460,13 @@
       gap: var(--s2);
     }
     tbody tr {
-      border: 1px solid var(--muted);
+      border: 0;
       border-radius: var(--radius-sm);
-      background: var(--surface);
+      background: var(--surface-alt);
       min-width: 0;
+      padding: var(--s2);
     }
-    tbody tr:hover { background: var(--surface); }
+    tbody tr:hover { background: var(--surface-alt); }
     tbody td { padding: var(--s1) var(--s2); border: 0; }
     tbody td:first-child { padding-top: var(--s2); }
     tbody td:last-child { padding-bottom: var(--s2); }
@@ -500,7 +521,7 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       gap: 0 var(--s1);
-      padding: var(--s1) var(--s2);
+      padding: var(--s2);
     }
     tbody td, tbody td:first-child, tbody td:last-child { padding: 0; }
     tbody td:first-child {
@@ -516,6 +537,8 @@
     tbody td:nth-child(3) { grid-area: 2 / 1 / auto / -1; }
     tbody td:nth-child(2) { grid-area: 3 / 1 / auto / -1; }
     tbody td:nth-child(5) { grid-area: 4 / 1 / auto / -1; }
+    tbody td:nth-child(6) { grid-area: 5 / 1 / auto / -1; padding-top: var(--s1); }
+    tbody td:nth-child(6)::before { content: none; }
 
     .cell-name { flex: 1 1 0; min-width: 0; }
     .cell-id, .cell-where { flex: 1 1 100%; }
@@ -571,7 +594,7 @@
     <span class="summary__value" id="statTotal">—</span>
     <span class="summary__label">Total</span>
   </div>
-  <div class="summary__item summary__item--ok">
+  <div class="summary__item">
     <span class="summary__value" id="statOk">—</span>
     <span class="summary__label">OK</span>
   </div>
@@ -585,7 +608,7 @@
   </div>
 </section>
 
-<div class="toolbar">
+<div class="toolbar" id="toolbar">
   <div class="field field--search">
     <label for="q">Buscar</label>
     <input type="search" id="q" placeholder="n8n, cron, NAS…" autocomplete="off">
@@ -611,7 +634,7 @@
 
 <main id="main" aria-busy="true">
   <table id="tabla">
-    <caption class="sr-only">Automatizaciones, tipo, última ejecución y estado</caption>
+    <caption class="sr-only">Automatizaciones, tipo, última ejecución, estado y acciones</caption>
     <thead>
       <tr>
         <th scope="col">Automatización</th>
@@ -619,12 +642,18 @@
         <th scope="col">Última ejecución</th>
         <th scope="col">Estado</th>
         <th scope="col">Detalle</th>
+        <th scope="col">Acciones</th>
       </tr>
     </thead>
     <tbody id="tbody"></tbody>
   </table>
 
   <div class="empty" id="empty" hidden>
+    <svg class="empty__icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <rect x="4" y="7" width="24" height="4" rx="2" fill="currentColor" opacity=".35"/>
+      <rect x="4" y="14" width="16" height="4" rx="2" fill="currentColor" opacity=".6"/>
+      <rect x="4" y="21" width="20" height="4" rx="2" fill="currentColor"/>
+    </svg>
     <h2 id="emptyTitle">Ninguna automatización coincide</h2>
     <p id="emptyText">Prueba con otro texto o quita el filtro de estado.</p>
     <div class="empty__actions">
@@ -636,13 +665,17 @@
 
 <footer>
   <p>Fuente: <code>automatizaciones.json</code>, generado por <code>update.py</code> cada hora. Detalle completo en <code>INVENTARIO.md</code>.</p>
-  <p>Servido en <code>:8081/automatizaciones/automatizaciones.html</code>.</p>
+  <p>Servido en <code>:8081/automatizaciones/automatizaciones.html</code>. Las acciones solo funcionan desde la red local o Tailscale.</p>
 </footer>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
   const URL_JSON = 'automatizaciones.json';
+  const URL_API = 'api/automatizaciones/';
+  const RUNNABLE = new Set(['anki-push', 'suite-saas-anki', 'backup-opencode']);
+  let CONTROL = {};
+  const pollTimers = {};
   const ESTADOS = {
     ok: ['ok', 'OK'],
     fallo: ['fallo', 'Fallo'],
@@ -718,10 +751,123 @@
 
   // modo: 'vacio' (filtros sin resultados), 'error' (no carga), 'datos' (sin datos)
   function setEmpty(title, text, modo) {
+    $('empty').dataset.mode = modo;
     $('emptyTitle').textContent = title;
     $('emptyText').textContent = text;
     $('btnLimpiarVacio').hidden = modo !== 'vacio';
     $('btnReintentar').hidden = modo !== 'error';
+  }
+
+  async function api(ruta, opciones) {
+    const opts = Object.assign({}, opciones || {});
+    opts.headers = Object.assign({}, opts.headers || {}, {
+      'X-Automatizaciones': 'dashboard',
+      'Content-Type': 'application/json'
+    });
+    const r = await fetch(URL_API + ruta, opts);
+    let data = {};
+    try { data = await r.json(); } catch (e) { /* respuesta no JSON */ }
+    if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+    return data;
+  }
+
+  function aplicarControl() {
+    for (const it of DATA.items || []) {
+      const c = CONTROL[it.id];
+      if (!c) continue;
+      if (it.tipo === 'cron' || it.tipo === 'n8n') {
+        if (typeof c.enabled === 'boolean') {
+          it.enabled = c.enabled;
+          if (!c.enabled) it.estado = 'apagado';
+        }
+      }
+      if (it.tipo === 'manual' && c.last_run && c.last_run.finished_at) {
+        it.lastRun = c.last_run.finished_at;
+      }
+    }
+  }
+
+  async function cargarControl(silencioso) {
+    try {
+      const data = await api('estado');
+      CONTROL = data.automations || {};
+      aplicarControl();
+      render();
+      for (const [id, c] of Object.entries(CONTROL)) {
+        if (c.running && c.run_id && !pollTimers[id]) iniciarPoll(id, c.run_id);
+      }
+      return true;
+    } catch (e) {
+      if (!silencioso) toast(e.message, true);
+      return false;
+    }
+  }
+
+  function accionesHTML(it) {
+    const c = CONTROL[it.id] || {};
+    if (it.tipo === 'cron' || it.tipo === 'n8n') {
+      const activa = typeof c.enabled === 'boolean' ? c.enabled : it.enabled !== false;
+      const accion = activa ? 'desactivar' : 'activar';
+      return `<button class="btn btn--small ${activa ? 'btn--secondary' : ''}" data-action="${accion}" type="button">${activa ? 'Desactivar' : 'Activar'}</button>`;
+    }
+    if (RUNNABLE.has(it.id)) {
+      const corriendo = !!c.running;
+      return `<button class="btn btn--small" data-action="ejecutar" type="button"${corriendo ? ' disabled' : ''}>${corriendo ? 'Ejecutando…' : 'Ejecutar ahora'}</button>`;
+    }
+    return '<span class="cell-rel">—</span>';
+  }
+
+  async function ejecutarAccion(it, accion, btn) {
+    if (accion === 'desactivar' && !confirm(`¿Desactivar "${it.nombre}"?`)) return;
+    if (accion === 'activar' && !confirm(`¿Activar "${it.nombre}"?`)) return;
+    if (accion === 'ejecutar' && !confirm(`¿Ejecutar ahora "${it.nombre}"?`)) return;
+    btn.disabled = true;
+    try {
+      if (accion === 'ejecutar') {
+        const res = await api(`${it.id}/ejecutar`, { method: 'POST' });
+        CONTROL[it.id] = Object.assign({}, CONTROL[it.id] || {}, {
+          running: true, run_id: res.run_id
+        });
+        render();
+        toast('Ejecutando ' + it.nombre + '…');
+        iniciarPoll(it.id, res.run_id);
+      } else {
+        await api(`${it.id}/${accion}`, { method: 'POST' });
+        toast(`${it.nombre}: ${accion === 'activar' ? 'activada' : 'desactivada'}`);
+        await cargar(true);
+        await cargarControl(true);
+      }
+    } catch (e) {
+      toast(e.message, true);
+      btn.disabled = false;
+    }
+  }
+
+  function iniciarPoll(id, runId) {
+    if (pollTimers[id]) return;
+    pollTimers[id] = setInterval(async () => {
+      try {
+        const data = await api(`ejecuciones/${runId}`);
+        const run = data.run;
+        if (run.status === 'running') return;
+        clearInterval(pollTimers[id]);
+        delete pollTimers[id];
+        const it = (DATA.items || []).find(x => x.id === id) || { nombre: id };
+        const ok = run.status === 'success';
+        const lineas = (run.output || '').trim().split('\n').filter(Boolean);
+        const ultima = lineas.length ? lineas[lineas.length - 1].slice(0, 180) : '';
+        toast(`${it.nombre}: ${ok ? 'completada' : 'error'}${ultima ? ' · ' + ultima : ''}`, !ok);
+        CONTROL[id] = Object.assign({}, CONTROL[id] || {}, {
+          running: false, run_id: runId, last_run: run
+        });
+        await cargar(true);
+        await cargarControl(true);
+      } catch (e) {
+        clearInterval(pollTimers[id]);
+        delete pollTimers[id];
+        toast(e.message, true);
+      }
+    }, 2000);
   }
 
   function render() {
@@ -765,7 +911,11 @@
           <span class="cell-rel">${rel(it.lastRun)}</span>
         </td>
         <td data-label="Estado">${badge(it.estado)}</td>
-        <td data-label="Detalle" class="cell-detail">${esc(it.detalle)}</td>`;
+        <td data-label="Detalle" class="cell-detail">${esc(it.detalle)}</td>
+        <td data-label="Acciones" class="cell-actions">${accionesHTML(it)}</td>`;
+      tr.querySelectorAll('[data-action]').forEach(btn => {
+        btn.onclick = () => ejecutarAccion(it, btn.dataset.action, btn);
+      });
       const toggle = tr.querySelector('.row__toggle');
       toggle.onclick = () => {
         const abre = !openRows.has(it.id);
@@ -792,6 +942,7 @@
     const vacio = items.length === 0;
     $('tabla').hidden = vacio;
     $('empty').hidden = !vacio;
+    $('toolbar').hidden = all.length === 0;
     $('btnLimpiar').hidden = vacio || !(q || fe);
 
     if (vacio) {
@@ -818,13 +969,16 @@
       const r = await fetch(URL_JSON, { cache: 'no-store' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       DATA = await r.json();
+      aplicarControl();
       render();
+      cargarControl(true);
       if (!silencioso) {
         toast('Actualizado · ' + (DATA.generado ? fmtFecha(DATA.generado) : 'sin fecha'));
       }
     } catch (e) {
       $('tabla').hidden = true;
       $('empty').hidden = false;
+      $('toolbar').hidden = true;
       $('btnLimpiar').hidden = true;
       setEmpty(
         'No se pudo cargar el panel',

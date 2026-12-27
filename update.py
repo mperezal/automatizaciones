@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # Descripción: regenera automatizaciones.json con la última ejecución real de cada automatización.
 # Uso:
-#   En el NAS:  python3 /volume1/docker/opencode2/proyectos-generales/automatizaciones/update.py
+#   En el NAS:  python3 /volume1/docker/agentes-ia/proyectos/proyectos-generales/automatizaciones/update.py
 #   En contenedor: python3 /workspace/proyectos-generales/automatizaciones/update.py
-#   Cron NAS cada hora: 0 * * * * emlami python3 /volume1/docker/opencode2/proyectos-generales/automatizaciones/update.py >> /tmp/automatizaciones-update.log 2>&1
-# Fecha: 2026-11-27 · Proyecto: proyectos-generales/automatizaciones
+#   Cron NAS cada hora: 0 * * * * emlami python3 /volume1/docker/agentes-ia/proyectos/proyectos-generales/automatizaciones/update.py >> /tmp/automatizaciones-update.log 2>&1
+# Fecha: 2026-12-16 · Proyecto: proyectos-generales/automatizaciones
 # Estados calculados por cadencia y por el resultado real de n8n (nada de "ok" a mano).
 import json, os, re, sys, glob, urllib.request
 from datetime import datetime, timezone
@@ -16,8 +16,8 @@ def detect_base():
     # base repo: 3 niveles arriba de automatizaciones/ -> repo root?
     # automatizaciones/ está en proyectos-generales/automatizaciones/
     repo = here.parent.parent
-    if (Path("/volume1/docker/opencode2/nas/.env")).exists():
-        repo_nas = Path("/volume1/docker/opencode2")
+    if (Path("/volume1/docker/agentes-ia/proyectos/nas/.env")).exists():
+        repo_nas = Path("/volume1/docker/agentes-ia/proyectos")
         return repo_nas
     if (Path("/workspace/nas/.env")).exists():
         return Path("/workspace")
@@ -25,7 +25,15 @@ def detect_base():
 
 BASE = detect_base()
 OUT = Path(__file__).resolve().parent / "automatizaciones.json"
+RUNTIME = Path(__file__).resolve().parent / "runtime"
 ENV_FILE = BASE / "nas" / ".env"
+CONTROL_IDS = {
+    "docker-auto-update", "monitor-nas-salud", "errores-diarios-ingles",
+    "modelos-opencode", "ofertas-ia", "newsletter-radar-tech",
+    "newsletter-radar-ocio", "plex-ingest", "youtube-ingest",
+    "vikunja-digest", "vikunja-calendar",
+}
+MANUAL_IDS = {"anki-push", "suite-saas-anki", "backup-opencode"}
 
 def load_env(p):
     d = {}
@@ -37,7 +45,9 @@ def load_env(p):
             k, v = line.split("=", 1)
             v = v.strip().strip('"').strip("'")
             d[k.strip()] = v
-    except FileNotFoundError:
+    except OSError:
+        # El cron del panel corre como emlami y nas/.env es root 600.
+        # Sin acceso se conserva el último estado n8n leído correctamente.
         pass
     return d
 
@@ -51,6 +61,8 @@ if ENV.get("NAS_HOST"):
 def n8n_last():
     """Devuelve dict workflowId -> {lastRun, status, id}. Solo lectura."""
     out = {}
+    if not N8N_USER or not N8N_PASS:
+        return out
     for host in N8N_HOSTS:
         try:
             login = urllib.request.Request(
@@ -133,6 +145,7 @@ def main():
     diario_dir = BASE / "Inglés" / "Errores" / "diario"
     errores_log = Path("/home/emlami/errores-diarios.log")
     vikunja_log = Path("/home/emlami/vikunja-digest.log")
+    vikunja_calendar_log = Path("/home/emlami/vikunja-calendar.log")
     pwd_txt = BASE / "opencode-password.txt"
     plex_log = Path("/volume1/docker/plex-ingest/ingest.log")
     kanban_json = BASE / "proyectos-generales" / "kanban" / "kanban.json"
@@ -206,6 +219,21 @@ def main():
     if not vik_last:
         vik_last = mtime_iso(vikunja_log)
 
+    # vikunja-calendar: una línea con fecha por pasada (cada 15 min)
+    t_vc = tail(vikunja_calendar_log, 20)
+    mvc = re.findall(r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})", t_vc)
+    vikcal_last = None
+    if mvc:
+        try:
+            vikcal_last = datetime.strptime(mvc[-1], "%Y-%m-%d %H:%M:%S").astimezone().isoformat(timespec="seconds")
+        except ValueError:
+            pass
+    if not vikcal_last:
+        vikcal_last = mtime_iso(vikunja_calendar_log)
+    vc_lines = [l.strip() for l in t_vc.splitlines() if l.strip()]
+    vc_ult = vc_lines[-1] if vc_lines else ""
+    vc_det = re.sub(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} ", "", vc_ult)[:120]
+
     # docker / salud desde n8n (estado real de la última ejecución)
     docker_last, docker_det, docker_status = n8n_item("0E35wJjMa740Cd2A")
     salud_last, salud_det, salud_status = n8n_item("QnPcqWrGlfjM4NCd")
@@ -230,15 +258,50 @@ def main():
     if not plex_last:
         plex_estado = "fallo"
         plex_det = "sin log legible en /volume1/docker/plex-ingest (¿cron parado?)"
-    elif plex_edad_min is not None and plex_edad_min > 30:
+    elif plex_edad_min is not None and plex_edad_min > 150:
         plex_estado = "fallo"
-        plex_det = f"sin pasadas desde hace {int(plex_edad_min)} min (cron cada 10) · log ingest.log"
+        plex_det = f"sin pasadas desde hace {int(plex_edad_min)} min (cron horario + eventos) · log ingest.log"
     else:
         plex_estado = "ok"
-        plex_det = "modo link · log /volume1/docker/plex-ingest/ingest.log"
+        plex_det = "cron horario + eventos (plex-watch) · modo link · log /volume1/docker/plex-ingest/ingest.log"
     if plex_errs and plex_estado == "ok":
         plex_estado = "fallo"
         plex_det += " · último error: " + plex_errs[-1].split("[ERROR]", 1)[-1].strip()[:90]
+
+    # youtube-ingest: YouTube → Plex. Cron diario 05:00 (y yt-dlp -U los domingos
+    # 04:15). El log escribe "inicio · ..." y "fin · descargados=... errores=...".
+    youtube_log = Path("/volume1/docker/youtube-ingest/ingest.log")
+    t_yt = tail(youtube_log, 600)
+    yt_inicios = re.findall(r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) \[INFO\] inicio ", t_yt)
+    myt = re.findall(r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})", t_yt)
+    youtube_last = mtime_iso(youtube_log)
+    youtube_edad_h = None
+    yt_ts = yt_inicios[-1] if yt_inicios else (myt[-1] if myt else None)
+    if yt_ts:
+        try:
+            yt_dt = datetime.strptime(yt_ts, "%Y-%m-%d %H:%M:%S")
+            youtube_last = yt_dt.astimezone().isoformat(timespec="seconds")
+            youtube_edad_h = (datetime.now() - yt_dt).total_seconds() / 3600
+        except ValueError:
+            pass
+    yt_fin = re.findall(r"fin · [^\n]+", t_yt)
+    yt_fin_txt = yt_fin[-1].strip() if yt_fin else "sin resumen de última pasada"
+    yt_pasada = t_yt.rsplit("inicio ", 1)[-1] if "inicio " in t_yt else t_yt
+    yt_errs = [l for l in yt_pasada.splitlines() if "[ERROR]" in l]
+    yt_m = re.search(r"errores=(\d+)", yt_fin_txt)
+    yt_n_err = int(yt_m.group(1)) if yt_m else 0
+    if not youtube_last:
+        youtube_estado = "fallo"
+        youtube_det = "sin log legible en /volume1/docker/youtube-ingest (¿cron parado?)"
+    elif youtube_edad_h is not None and youtube_edad_h > 30:
+        youtube_estado = "fallo"
+        youtube_det = f"sin pasadas diarias desde hace {int(youtube_edad_h)} h (cron 05:00) · log ingest.log"
+    else:
+        youtube_estado = "ok" if (yt_n_err == 0 and "Plex con errores" not in yt_fin_txt) else "fallo"
+        youtube_det = f"{yt_fin_txt} · 28 canales · retención 30 d · yt-dlp -U dom. 04:15 · log /volume1/docker/youtube-ingest/ingest.log"
+    if yt_errs and youtube_estado == "ok":
+        youtube_estado = "fallo"
+        youtube_det += " · último error: " + yt_errs[-1].split("[ERROR]", 1)[-1].strip()[:90]
 
     ahora = datetime.now().astimezone().isoformat(timespec="seconds")
     kanban_last = keep("kanban-sync", mtime_iso(kanban_json))
@@ -248,6 +311,7 @@ def main():
     modelos_last = keep("modelos-opencode", modelos_last)
     docker_last = keep("docker-auto-update", docker_last)
     salud_last = keep("monitor-nas-salud", salud_last)
+    youtube_last = keep("youtube-ingest", youtube_last)
 
     # newsletter-radar-tech: el sello solo se toca si el envío sale bien,
     # así que su mtime = último envío correcto.
@@ -260,6 +324,17 @@ def main():
         news_ult = "—"
     news_last = keep("newsletter-radar-tech", mtime_iso(news_stamp))
 
+    # newsletter-radar-ocio: genera y envía un número cada 7 días (08:15).
+    # El sello solo se toca tras un envío correcto.
+    ocio_dir = BASE / "proyectos-generales" / "newsletter-radar-ocio"
+    ocio_stamp = ocio_dir / "logs" / ".ultima-ejecucion"
+    try:
+        ocio_nums = sorted(ocio_dir.glob("numero-*.html"))
+        ocio_ult = ocio_nums[-1].name if ocio_nums else "—"
+    except Exception:
+        ocio_ult = "—"
+    ocio_last = keep("newsletter-radar-ocio", mtime_iso(ocio_stamp))
+
     # --- estados reales, calculados por cadencia (con un ciclo de margen) ---
     def prev_estado(id_):
         return (prev.get(id_) or {}).get("estado") or "fallo"
@@ -270,25 +345,55 @@ def main():
     modelos_estado = estado_cadencia(modelos_last, 21 * 24)   # real cada 14 d
     ofertas_estado = estado_cadencia(ofertas_last, 5 * 24)    # real cada 4 d
     news_estado = estado_cadencia(news_last, 7 * 24)          # real cada 6 d
+    ocio_estado = estado_cadencia(ocio_last, 8 * 24)          # real cada 7 d
     vik_estado = estado_cadencia(vik_last, 4 * 24)            # días alternos, 08:00
+    vikcal_estado = estado_cadencia(vikcal_last, 1)           # cada 15 min
+    if vikcal_estado == "ok" and "ERROR" in vc_ult:
+        vikcal_estado = "fallo"
     kanban_estado = "ok" if kanban_last else "fallo"
 
     items = [
-        {"id":"docker-auto-update","nombre":"Docker Auto-Update","tipo":"n8n","donde":"NAS Docker (n8n-n8n-1)","schedule":"cada 7 h","estado":docker_estado,"lastRun":docker_last,"detalle":docker_det or "sin ejecuciones vía API"},
-        {"id":"monitor-nas-salud","nombre":"Monitor NAS Salud","tipo":"n8n","donde":"NAS Docker (n8n-n8n-1)","schedule":"cada 6 h","estado":salud_estado,"lastRun":salud_last,"detalle":(salud_det or "sin ejecuciones vía API") + " · doc nas/docs/n8n-monitor-nas-salud.md"},
+        {"id":"docker-auto-update","nombre":"Docker Auto-Update","tipo":"n8n","donde":"NAS Docker (n8n-n8n-1)","schedule":"cada 7 h","estado":docker_estado,"lastRun":docker_last,"detalle":docker_det or (prev.get("docker-auto-update") or {}).get("detalle") or "sin ejecuciones vía API"},
+        {"id":"monitor-nas-salud","nombre":"Monitor NAS Salud","tipo":"n8n","donde":"NAS Docker (n8n-n8n-1)","schedule":"cada 6 h","estado":salud_estado,"lastRun":salud_last,"detalle":((salud_det + " · doc nas/docs/n8n-monitor-nas-salud.md") if salud_det else ((prev.get("monitor-nas-salud") or {}).get("detalle") or "sin ejecuciones vía API · doc nas/docs/n8n-monitor-nas-salud.md"))},
         {"id":"errores-diarios-ingles","nombre":"Errores diarios de inglés","tipo":"cron","donde":"NAS cron → contenedor smanx_opencode-1","schedule":"23:55 diario","estado":ingles_estado,"lastRun":ingles_last,"detalle":f"último .md {ingles_det or '—'}" + (f" · {err_resumen}" if err_resumen else "") + " · log /home/emlami/errores-diarios.log"},
         {"id":"modelos-opencode","nombre":"Modelos IA OpenCode","tipo":"cron","donde":"NAS cron + LangGraph","schedule":"07:00, cada 14 días","estado":modelos_estado,"lastRun":modelos_last,"detalle":"chequeo diario, real cada 14 d · log modelos-opencode-langgraph/logs/langgraph.log"},
         {"id":"ofertas-ia","nombre":"Ofertas IA","tipo":"cron","donde":"NAS cron + LangGraph","schedule":"07:00 chequeo diario → cada 4 d","estado":ofertas_estado,"lastRun":ofertas_last,"detalle":"cron 0 7 * * * + cada-4-dias.sh · log ofertas-ia-langgraph/logs/cron.log"},
         {"id":"newsletter-radar-tech","nombre":"Newsletter Radar Tech","tipo":"cron","donde":"NAS cron","schedule":"07:05 chequeo diario → cada 6 d","estado":news_estado,"lastRun":news_last,"detalle":f"envía el numero-*.html más reciente (ahora {news_ult}) · cron /etc/cron.d/newsletter-radar + cada-6-dias.sh · log newsletter-radar-tech/logs/cron.log"},
-        {"id":"plex-ingest","nombre":"Ingesta Plex","tipo":"cron","donde":"NAS cron","schedule":"cada 10 min","estado":plex_estado,"lastRun":keep("plex-ingest", plex_last),"detalle":plex_det},
+        {"id":"newsletter-radar-ocio","nombre":"Newsletter Radar Ocio","tipo":"cron","donde":"NAS cron → contenedor opencode","schedule":"08:15 chequeo diario → cada 7 d","estado":ocio_estado,"lastRun":ocio_last,"detalle":f"genera y envía el número de la semana (ahora {ocio_ult}) · cron /etc/cron.d/newsletter-ocio + cada-7-dias.sh · log newsletter-radar-ocio/logs/cron.log"},
+        {"id":"plex-ingest","nombre":"Ingesta Plex","tipo":"cron","donde":"NAS cron + plex-watch.service","schedule":"cada hora + eventos","estado":plex_estado,"lastRun":keep("plex-ingest", plex_last),"detalle":plex_det},
+        {"id":"youtube-ingest","nombre":"Ingesta YouTube → Plex","tipo":"cron","donde":"NAS cron → Plex (biblioteca YouTube)","schedule":"05:00 diario · yt-dlp -U dom. 04:15","estado":youtube_estado,"lastRun":youtube_last,"detalle":youtube_det},
         {"id":"anki-push","nombre":"Push de mazos Anki","tipo":"manual","donde":"NAS manual","schedule":"manual","estado":"manual","lastRun":None,"detalle":"script nas/scripts/anki-push.sh · sin cron"},
+        {"id":"suite-saas-anki","nombre":"Mazos SaaS → Anki","tipo":"manual","donde":"NAS manual (Docker + anki-sync)","schedule":"manual","estado":"manual","lastRun":None,"detalle":"publicar-apkg-saas.sh + anki-push-saas.sh → anki-sync :27701 · .apkg en :8082/saas-reglas.apkg · sin cron"},
         {"id":"backup-opencode","nombre":"Backup de opencode","tipo":"manual","donde":"NAS manual","schedule":"manual","estado":"manual","lastRun":None,"detalle":"script nas/scripts/backup-opencode.sh · pendiente decidir horario"},
         {"id":"kanban-sync","nombre":"Kanban auto-sync","tipo":"sync","donde":"contenedor static-tools :8081","schedule":"al guardar","estado":kanban_estado,"lastRun":kanban_last,"detalle":"PUT kanban/kanban.json"},
         {"id":"vikunja-digest","nombre":"Pendientes Vikunja","tipo":"cron","donde":"NAS cron → contenedor opencode","schedule":"08:00 días alternos","estado":vik_estado,"lastRun":vik_last,"detalle":"log /home/emlami/vikunja-digest.log"},
+        {"id":"vikunja-calendar","nombre":"Citas Vikunja → calendario","tipo":"cron","donde":"NAS cron → contenedor opencode","schedule":"cada 15 min","estado":vikcal_estado,"lastRun":keep("vikunja-calendar", vikcal_last),"detalle":(vc_det or "sin ejecuciones") + " · log /home/emlami/vikunja-calendar.log · doc nas/docs/vikunja.md"},
         {"id":"opencode-password-file","nombre":"Contraseña opencode en .txt","tipo":"manual","donde":"NAS → contenedor opencode","schedule":"al rotar (manual)","estado":"manual","lastRun":keep("opencode-password-file", mtime_iso(pwd_txt)),"detalle":"sin cron desde 2026-11-20 (era cada minuto) · fecha = última vez que cambió la clave · script nas/scripts/rotar-password-opencode.sh (--sync) · doc nas/docs/opencode-password-txt.md"},
         {"id":"tts","nombre":"Texto a voz (TTS)","tipo":"docker","donde":"NAS Docker (kokoro-tts :8890 + tts-web :8891)","schedule":"a demanda","estado":"manual","lastRun":None,"detalle":"API OpenAI-compatible + web en español · verificado 2026-11-22 · doc nas/docs/tts.md"},
         {"id":"correo-saliente","nombre":"Correo saliente genérico","tipo":"manual","donde":"contenedor / NAS · python3","schedule":"a demanda","estado":"manual","lastRun":None,"detalle":"script nas/scripts/enviar-correo.py · SMTP Gmail (GMAIL_USER + N8N_GMAIL_APP_PASSWORD) · doc nas/docs/enviar-correo.md"},
     ]
+
+    # Control desde el dashboard: estado activado/desactivado y última
+    # ejecución manual lanzada desde la API local.
+    try:
+        control = json.loads((RUNTIME / "control.json").read_text())
+    except (OSError, ValueError):
+        control = {}
+    try:
+        runs = json.loads((RUNTIME / "runs.json").read_text())
+    except (OSError, ValueError):
+        runs = {}
+    for item in items:
+        if item["id"] in CONTROL_IDS:
+            enabled = bool((control.get(item["id"]) or {}).get("enabled", True))
+            item["enabled"] = enabled
+            if not enabled:
+                item["estado"] = "apagado"
+        if item["id"] in MANUAL_IDS:
+            rec = runs.get(item["id"]) or {}
+            if rec.get("finished_at"):
+                item["lastRun"] = rec["finished_at"]
+                item["detalle"] += f" · última ejecución desde panel: {rec.get('status', '?')}"
 
     data = {"generado": ahora, "items": items}
     tmp = str(OUT) + ".tmp"
