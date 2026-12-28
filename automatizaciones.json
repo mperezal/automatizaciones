@@ -1,5 +1,5 @@
 {
-  "generado": "2026-12-27T21:00:03+01:00",
+  "generado": "2026-12-28T21:00:10+01:00",
   "items": [
     {
       "id": "docker-auto-update",
@@ -52,7 +52,7 @@
       "donde": "NAS cron + LangGraph",
       "schedule": "07:00 chequeo diario → cada 4 d",
       "estado": "ok",
-      "lastRun": "2026-12-27T07:02:48+01:00",
+      "lastRun": "2026-12-28T07:00:01+01:00",
       "detalle": "cron 0 7 * * * + cada-4-dias.sh · log ofertas-ia-langgraph/logs/cron.log",
       "enabled": true
     },
@@ -85,7 +85,7 @@
       "donde": "NAS cron + plex-watch.service",
       "schedule": "cada hora + eventos",
       "estado": "ok",
-      "lastRun": "2026-12-27T21:00:02+01:00",
+      "lastRun": "2026-12-28T20:50:06+01:00",
       "detalle": "cron horario + eventos (plex-watch) · modo link · log /volume1/docker/plex-ingest/ingest.log",
       "enabled": true
     },
@@ -95,9 +95,9 @@
       "tipo": "cron",
       "donde": "NAS cron → Plex (biblioteca YouTube)",
       "schedule": "05:00 diario · yt-dlp -U dom. 04:15",
-      "estado": "ok",
-      "lastRun": "2026-12-27T15:48:30+01:00",
-      "detalle": "fin · descargados=0 · descartados=0 · borrados=0 · errores=0 · 28 canales · retención 30 d · yt-dlp -U dom. 04:15 · log /volume1/docker/youtube-ingest/ingest.log",
+      "estado": "fallo",
+      "lastRun": "2026-12-28T05:00:04+01:00",
+      "detalle": "fin · descargados=19 · descartados=0 · borrados=7 · errores=3 · 28 canales · retención 30 d · yt-dlp -U dom. 04:15 · log /volume1/docker/youtube-ingest/ingest.log",
       "enabled": true
     },
     {
@@ -158,8 +158,8 @@
       "donde": "NAS cron → contenedor opencode",
       "schedule": "cada 15 min",
       "estado": "ok",
-      "lastRun": "2026-12-27T21:00:02+01:00",
-      "detalle": "sin cambios (2 cita(s) ya enviadas) · log /home/emlami/vikunja-calendar.log · doc nas/docs/vikunja.md",
+      "lastRun": "2026-12-28T20:45:03+01:00",
+      "detalle": "sin cambios (1 cita(s) ya enviadas) · log /home/emlami/vikunja-calendar.log · doc nas/docs/vikunja.md",
       "enabled": true
     },
     {
