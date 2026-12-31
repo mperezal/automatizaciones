@@ -1,5 +1,5 @@
 {
-  "generado": "2026-12-30T21:00:07+01:00",
+  "generado": "2026-12-31T21:00:03+01:00",
   "items": [
     {
       "id": "docker-auto-update",
@@ -52,7 +52,7 @@
       "donde": "NAS cron + LangGraph",
       "schedule": "07:00 chequeo diario → cada 4 d",
       "estado": "ok",
-      "lastRun": "2026-12-30T07:00:01+01:00",
+      "lastRun": "2026-12-31T07:00:01+01:00",
       "detalle": "cron 0 7 * * * + cada-4-dias.sh · log ofertas-ia-langgraph/logs/cron.log",
       "enabled": true
     },
@@ -85,7 +85,7 @@
       "donde": "NAS cron + plex-watch.service",
       "schedule": "cada hora + eventos",
       "estado": "ok",
-      "lastRun": "2026-12-30T20:50:06+01:00",
+      "lastRun": "2026-12-31T21:00:02+01:00",
       "detalle": "cron horario + eventos (plex-watch) · modo link · log /volume1/docker/plex-ingest/ingest.log",
       "enabled": true
     },
@@ -96,8 +96,8 @@
       "donde": "NAS cron → Plex (biblioteca YouTube)",
       "schedule": "05:00 diario · yt-dlp -U dom. 04:15",
       "estado": "fallo",
-      "lastRun": "2026-12-30T05:00:03+01:00",
-      "detalle": "fin · descargados=5 · descartados=0 · borrados=7 · errores=4 · 28 canales · retención 30 d · yt-dlp -U dom. 04:15 · log /volume1/docker/youtube-ingest/ingest.log",
+      "lastRun": "2026-12-31T05:00:09+01:00",
+      "detalle": "fin · descargados=10 · descartados=1 · borrados=11 · errores=3 · 28 canales · retención 30 d · yt-dlp -U dom. 04:15 · log /volume1/docker/youtube-ingest/ingest.log",
       "enabled": true
     },
     {
@@ -147,7 +147,7 @@
       "donde": "NAS cron → contenedor opencode",
       "schedule": "08:00 días alternos",
       "estado": "ok",
-      "lastRun": "2026-12-29T07:00:07+01:00",
+      "lastRun": "2026-12-31T07:00:04+01:00",
       "detalle": "log /home/emlami/vikunja-digest.log",
       "enabled": true
     },
@@ -158,7 +158,7 @@
       "donde": "NAS cron → contenedor opencode",
       "schedule": "cada 15 min",
       "estado": "ok",
-      "lastRun": "2026-12-30T20:45:04+01:00",
+      "lastRun": "2026-12-31T21:00:02+01:00",
       "detalle": "sin cambios (1 cita(s) ya enviadas) · log /home/emlami/vikunja-calendar.log · doc nas/docs/vikunja.md",
       "enabled": true
     },
